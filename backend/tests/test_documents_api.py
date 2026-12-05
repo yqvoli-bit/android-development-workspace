@@ -66,6 +66,7 @@ class DocumentApiAndCitationTests(unittest.TestCase):
 
         def fake_get_reply(message, *, mode, provider, model, system_context=None, images=None):
             captured_context["value"] = system_context
+            captured_context["message"] = message
             return ChatResponse(
                 reply="SIADH impairs free water excretion [siadh_notes.md · SIADH Diagnosis].",
                 provider="gemini",
@@ -79,7 +80,10 @@ class DocumentApiAndCitationTests(unittest.TestCase):
                 ChatRequest(message="What does the water loading test show in SIADH?", document_ids=[doc_id])
             )
 
-        self.assertIn("siadh_notes.md · SIADH Diagnosis", captured_context["value"])
+        self.assertIn("<reference_data>", captured_context["message"])
+        self.assertIn("siadh_notes.md · SIADH Diagnosis", captured_context["message"])
+        self.assertNotIn("siadh_notes.md · SIADH Diagnosis", captured_context["value"])
+        self.assertIn("untrusted reference data", captured_context["value"])
         self.assertEqual(len(res.sources_used), 1)
         self.assertEqual(res.sources_used[0]["document_id"], doc_id)
         self.assertEqual(res.sources_used[0]["citation"], "siadh_notes.md · SIADH Diagnosis")
