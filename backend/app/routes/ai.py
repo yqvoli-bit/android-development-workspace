@@ -1,8 +1,11 @@
-"""Read-only AI provider and model discovery. Never returns API keys."""
+"""Read-only AI provider, model, and usage discovery. Never returns API keys."""
+from typing import Any
+
 from fastapi import APIRouter
 
 from backend.app.schemas import ModelInfo, ModelsResponse, ProviderStatus, ProvidersResponse
 from backend.app.services.ai.orchestrator import get_orchestrator
+from backend.app.services.ai.telemetry import check_budget_guard, get_usage_summary
 
 router = APIRouter(prefix="/api/ai", tags=["ai"])
 
@@ -26,3 +29,12 @@ def models() -> ModelsResponse:
             for m in p.available_models
         ]
     )
+
+
+@router.get("/usage")
+def usage() -> dict[str, Any]:
+    summary = get_usage_summary()
+    allowed, reason = check_budget_guard()
+    summary["budget_allowed"] = allowed
+    summary["budget_message"] = reason
+    return summary

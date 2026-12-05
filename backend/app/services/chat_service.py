@@ -9,6 +9,12 @@ from backend.app.services.ai.orchestrator import (
     SelectionError,
     get_orchestrator,
 )
+import time
+from backend.app.services.ai.telemetry import (
+    check_budget_guard,
+    estimate_tokens,
+    record_usage,
+)
 from backend.app.services.offline.assistant import generate_offline_reply
 
 
@@ -39,7 +45,21 @@ class ChatServiceError(Exception):
         super().__init__(message)
 
 
-def _offline_response(message: str) -> ChatResponse:
+def _safe_check_budget() -> tuple[bool, str | None]:
+    try:
+        return check_budget_guard()
+    except Exception:
+        return True, None
+
+
+def _safe_record_usage(**kwargs) -> None:
+    try:
+        record_usage(**kwargs)
+    except Exception:
+        pass
+
+
+def _offline_response(message: str, *, reason: str | None = None) -> ChatResponse:
     return ChatResponse(
         reply=generate_offline_reply(message),
         provider="local",
@@ -47,7 +67,7 @@ def _offline_response(message: str) -> ChatResponse:
         is_demo=False,
         is_offline=True,
         mode="auto",
-        selection_reason="Local offline assistant; no cloud model was used.",
+        selection_reason=reason or "Local offline assistant; no cloud model was used.",
     )
 
 
@@ -63,6 +83,17 @@ def get_reply(
     history: list[dict[str, str]] | None = None,
 ) -> ChatResponse:
     engine = orchestrator or get_orchestrator()
+    started_at = time.monotonic()
+    input_est = estimate_tokens(message) + estimate_tokens(system_context)
+
+    allowed, budget_reason = _safe_check_budget()
+    if not allowed:
+        if mode == "auto":
+            return _offline_response(
+                message,
+                reason=f"{budget_reason} Switched to local offline assistant.",
+            )
+        raise ChatServiceError(429, budget_reason or "Budget limit reached.")
 
     if images:
         gemini = None
@@ -151,6 +182,15 @@ def get_reply(
         )
         raise ChatServiceError(status, exc.user_message) from None
 
+    _safe_record_usage(
+        provider=outcome.provider,
+        model=outcome.model,
+        task_category=outcome.task_category or "general",
+        input_tokens=input_est,
+        output_tokens=estimate_tokens(outcome.reply),
+        latency_ms=int((time.monotonic() - started_at) * 1000),
+        status="ok",
+    )
     return ChatResponse(
         reply=outcome.reply,
         provider=outcome.provider,
