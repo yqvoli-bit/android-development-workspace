@@ -9,7 +9,9 @@ from backend.app.services.ai.orchestrator import (
     SelectionError,
     get_orchestrator,
 )
+import os
 import time
+from backend.app.services.ai.collaboration import run_collaboration
 from backend.app.services.ai.telemetry import (
     check_budget_guard,
     estimate_tokens,
@@ -81,6 +83,7 @@ def get_reply(
     system_context: str | None = None,
     images: list[dict[str, str]] | None = None,
     history: list[dict[str, str]] | None = None,
+    collab_mode: str = "normal",
 ) -> ChatResponse:
     engine = orchestrator or get_orchestrator()
     started_at = time.monotonic()
@@ -157,7 +160,22 @@ def get_reply(
         }
         if history:
             chat_kwargs["history"] = history
-        outcome = engine.chat(message, **chat_kwargs)
+        collab_notes = ""
+        if (collab_mode or "normal").strip().lower() != "normal":
+            collab_res = run_collaboration(
+                engine,
+                message,
+                collab_mode=collab_mode,
+                routing_mode=mode,
+                provider_id=provider,
+                model=model,
+                system_context=system_context,
+                history=history,
+            )
+            outcome = collab_res.outcome
+            collab_notes = collab_res.review_notes
+        else:
+            outcome = engine.chat(message, **chat_kwargs)
 
     except SelectionError as exc:
         raise ChatServiceError(exc.status_code, exc.message) from None
@@ -201,6 +219,10 @@ def get_reply(
         mode=outcome.mode,
         task_category=outcome.task_category,
         task_confidence=outcome.task_confidence,
-        selection_reason=outcome.selection_reason,
+        selection_reason=(
+            f"{outcome.selection_reason} ({collab_notes})".strip()
+            if collab_notes
+            else outcome.selection_reason
+        ),
         capability_score=outcome.capability_score,
     )
