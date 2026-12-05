@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f1115" />
+  <title>Lailu</title>
+  <link rel="stylesheet" href="/css/styles.css?v=17" />
+  <meta name="theme-color" content="#141010" />
+  <link rel="manifest" href="/app.webmanifest" />
+  <link rel="apple-touch-icon" href="/assets/cat-motif.svg" />
+</head>
+<body>
+  <div class="app" id="app">
+    <aside class="sidebar" id="sidebar" aria-label="Conversations">
+      <div class="brand">
+        <span class="brand-mark cat-mark" aria-hidden="true"><img class="cat-avatar cat-photo" src="/assets/lailu.jpg?v=17" alt="Lailu" onerror="this.style.display='none'" /></span>
+        <span class="brand-name">Lailu</span>
+        <button class="icon-btn sidebar-close" id="sidebar-close" aria-label="Close sidebar">✕</button>
+      </div>
+      <button class="new-chat-btn" id="new-chat-btn" type="button">+ New conversation</button>
+      <button class="new-chat-btn" id="memory-nav-btn" type="button">
+        My Memories
+      </button>
+      <button class="new-chat-btn" id="academy-nav-btn" type="button">Academy</button>
+      <button class="new-chat-btn" id="theme-toggle-btn" type="button">
+        Theme: Royal Velvet
+      </button>     
+ <nav class="history" aria-label="History">
+        <p class="history-empty">Conversations are kept for this session only.</p>
+      </nav>
+      <div class="status" id="status" role="status">
+        <span class="status-dot" id="status-dot"></span>
+        <span id="status-text">Checking backend…</span>
+      </div>
+    </aside>
+
+    <div class="scrim" id="scrim" hidden></div>
+
+    <main class="main">
+      <header class="topbar">
+        <button class="icon-btn menu-btn" id="menu-btn" aria-label="Open sidebar" aria-controls="sidebar" aria-expanded="false">☰</button>
+        <h1 class="title title-with-cat" id="header-cat" title="Tap to pet Lailu"><img class="cat-avatar cat-photo" src="/assets/lailu.jpg?v=17" alt="Lailu" onerror="this.style.display='none'" /><span>Lailu</span></h1>
+        <button class="icon-btn" id="new-chat-top" type="button" aria-label="New conversation">＋</button>
+      </header>
+
+      <section class="selector-bar" id="selector-bar" aria-label="AI selection">
+        <div class="selector-row">
+          <label class="selector">
+            <span class="selector-label">Mode</span>
+            <select id="mode-select">
+              <option value="auto" selected>Automatic</option>
+              <option value="manual">Manual</option>
+            </select>
+          </label>
+          <label class="selector">
+            <span class="selector-label">Provider</span>
+            <select id="provider-select" disabled></select>
+          </label>
+          <label class="selector">
+            <span class="selector-label">Model</span>
+            <select id="model-select" disabled></select>
+          </label>
+        </div>
+        <p class="availability" id="availability" role="status">Checking providers…</p>
+        <p class="routing-guidance" id="routing-guidance" aria-live="polite"></p>
+      </section>
+
+      <div class="alarms-bar" id="alarms-bar" hidden></div>
+      <div class="persona-bar" id="persona-bar" role="tablist" aria-label="Specialist mode">
+        <button type="button" class="persona-pill active" data-persona="companion">🐾 Companion</button>
+        <button type="button" class="persona-pill" data-persona="medical">🩺 MBBS</button>
+        <button type="button" class="persona-pill" data-persona="legal">⚖️ Lawyer</button>
+        <button type="button" class="persona-pill" data-persona="hobbies">🎨 Hobbies</button>
+      </div>
+
+      <section class="messages" id="messages" aria-live="polite">
+        <!-- messages rendered by js/chat.js -->
+      </section>
+
+      <section class="sources-bar" id="sources-bar" aria-label="Attached files" hidden>
+        <div class="sources-controls">
+          <span class="sources-hint" id="sources-status"></span>
+        </div>
+        <div class="sources-list" id="sources-list"></div>
+      </section>
+
+      <form class="composer" id="composer" autocomplete="off">
+        <label class="attach-btn" for="doc-file-input" title="Attach files, photos, or videos" aria-label="Attach files">📎</label>
+        <button class="attach-btn mic-btn" id="mic-btn" type="button" title="Voice input" aria-label="Voice input">🎤</button>
+        <input id="doc-file-input" type="file" multiple accept=".txt,.md,.pdf,.docx,.csv,.json,image/*,video/*,audio/*" hidden />
+        <label class="sr-only" for="input">Message Lailu</label>
+        <textarea id="input" rows="1" maxlength="4000" placeholder="Message Lailu…" required></textarea>
+        <button class="send-btn" id="send-btn" type="submit" aria-label="Send message">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M3.4 20.4 21 12 3.4 3.6 3.3 10l12.5 2-12.5 2z"/></svg>
+        </button>
+      </form>
+      <section id="memory-view" class="memory-view" hidden>
+        <div class="memory-header">
+          <h2>My Memories</h2>
+          <p>Manage the information Lailu remembers.</p>
+        </div>
+        <div class="memory-toolbar">
+          <input id="memory-search" type="search" placeholder="Search memories...">
+          <button id="add-memory-btn" type="button">Add Memory</button>
+        </div>
+        <div id="memory-filters" class="memory-filters"></div>
+        <div id="memory-list"></div>
+      </section>   
+       <section id="academy-view" class="academy-view" hidden>
+        <div class="memory-header">
+          <h2>Lailu Academy</h2>
+          <p>Turn your uploaded notes into summaries, flashcards, and MCQ quizzes.</p>
+        </div>
+
+        <div class="academy-panel">
+          <div class="academy-head-row"><div class="academy-section-label">1. Choose source documents</div><label class="academy-upload-btn" for="academy-file-input">+ Upload files</label><input id="academy-file-input" type="file" multiple accept=".txt,.md,.pdf,.docx,.csv,.json,image/*,video/*,audio/*" hidden /></div>
+          <div id="academy-docs" class="academy-docs"></div>
+
+          <div class="academy-options">
+            <input id="academy-topic" type="text" maxlength="200" placeholder="Optional focus topic (e.g. SIADH, Unit 3)…" />
+            <select id="academy-count" aria-label="Number of cards or questions">
+              <option value="5" selected>5 items</option>
+              <option value="10">10 items</option>
+              <option value="15">15 items</option>
+            </select>
+          </div>
+
+          <div class="academy-gen-row">
+            <button type="button" class="academy-gen-btn" data-kind="summary">Summary</button>
+            <button type="button" class="academy-gen-btn" data-kind="study_guide">Study Guide</button>
+            <button type="button" class="academy-gen-btn" data-kind="flashcards">Flashcards</button>
+            <button type="button" class="academy-gen-btn" data-kind="mcq">MCQ Quiz</button>
+          </div>
+          <p id="academy-status" class="academy-status" role="status"></p>
+        </div>
+
+        <div id="academy-viewer" class="academy-viewer" hidden></div>
+
+        <div class="academy-library">
+          <div class="academy-section-label">Saved Study Library</div>
+          <div class="memory-filters">
+            <button type="button" class="academy-filter-btn active" data-filter="all">All</button>
+            <button type="button" class="academy-filter-btn" data-filter="summary">Summary</button>
+            <button type="button" class="academy-filter-btn" data-filter="study_guide">Guide</button>
+            <button type="button" class="academy-filter-btn" data-filter="flashcards">Cards</button>
+            <button type="button" class="academy-filter-btn" data-filter="mcq">MCQs</button>
+          </div>
+          <div id="academy-list" class="academy-list"></div>
+        </div>
+      </section>
+</main>
+  </div>
+
+  <script type="module" src="/js/app.js?v=17"></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+  </script>
+</body>
+</html>
+

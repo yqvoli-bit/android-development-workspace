@@ -1,0 +1,157 @@
+import os
+"""Cloud AI routing with a limited local offline fallback."""
+from backend.app.schemas import ChatResponse
+from backend.app.services.ai.base import ProviderError
+from backend.app.services.ai.orchestrator import (
+    AllProvidersFailed,
+    NoProviderAvailable,
+    Orchestrator,
+    SelectionError,
+    get_orchestrator,
+)
+from backend.app.services.offline.assistant import generate_offline_reply
+
+
+class DemoProvider:
+    name = "demo"
+    model = "demo"
+
+    def generate_reply(self, message: str, mode: str) -> ChatResponse:
+        return ChatResponse(
+            reply=(
+                "This is a temporary demo response from the Lailu backend. "
+                "No AI model is connected yet. You said: "
+                f"“{message[:200]}”"
+            ),
+            provider=self.name,
+            model=self.model,
+            is_demo=True,
+            mode=mode,
+        )
+
+
+class ChatServiceError(Exception):
+    """Carries an HTTP status and a safe message to the route layer."""
+
+    def __init__(self, status_code: int, message: str) -> None:
+        self.status_code = status_code
+        self.message = message
+        super().__init__(message)
+
+
+def _offline_response(message: str) -> ChatResponse:
+    return ChatResponse(
+        reply=generate_offline_reply(message),
+        provider="local",
+        model="offline-v1",
+        is_demo=False,
+        is_offline=True,
+        mode="auto",
+        selection_reason="Local offline assistant; no cloud model was used.",
+    )
+
+
+def get_reply(
+    message: str,
+    *,
+    mode: str = "auto",
+    provider: str | None = None,
+    model: str | None = None,
+    orchestrator: Orchestrator | None = None,
+    system_context: str | None = None,
+    images: list[dict[str, str]] | None = None,
+) -> ChatResponse:
+    engine = orchestrator or get_orchestrator()
+
+    if images:
+        gemini = None
+        if hasattr(engine.registry, "get"):
+            gemini = engine.registry.get("gemini")
+        elif hasattr(engine.registry, "providers") and isinstance(engine.registry.providers, dict):
+            gemini = engine.registry.providers.get("gemini")
+
+        if gemini is None:
+            api_key = os.getenv("GEMINI_API_KEY", "").strip()
+            if api_key:
+                from backend.app.services.ai.gemini import GeminiProvider
+                gemini = GeminiProvider(
+                    api_key=api_key,
+                    models=("gemini-3.5-flash-lite",),
+                    timeout=45.0,
+                    max_tokens=1024,
+                )
+
+        if gemini is not None:
+            models = getattr(gemini, "models", ()) or ()
+            vision_model = (
+                model
+                if (provider == "gemini" and model)
+                else (models[0] if models else "gemini-3.5-flash-lite")
+            )
+            try:
+                reply_text = gemini.complete_with_images(
+                    message,
+                    vision_model,
+                    system_context=system_context,
+                    images=images,
+                )
+                return ChatResponse(
+                    reply=reply_text,
+                    provider="gemini",
+                    model=vision_model,
+                    is_demo=False,
+                    is_offline=False,
+                    mode=mode,
+                    selection_reason="Gemini Vision analyzed your attached image(s).",
+                )
+            except ProviderError as exc:
+                raise ChatServiceError(502, exc.user_message) from None
+
+
+    if mode == "auto" and not engine.registry.any_available():
+        return _offline_response(message)
+
+    try:
+        outcome = engine.chat(
+            message,
+            mode=mode,
+            provider_id=provider,
+            model=model,
+            system_context=system_context,
+        )
+
+    except SelectionError as exc:
+        raise ChatServiceError(exc.status_code, exc.message) from None
+
+    except (NoProviderAvailable, AllProvidersFailed):
+        if mode == "auto":
+            return _offline_response(message)
+        raise ChatServiceError(
+            503, "The selected AI provider is unavailable."
+        ) from None
+
+    except ProviderError as exc:
+        if mode == "auto" and exc.kind in (
+            "not_configured", "timeout", "network", "rate_limit", "server"
+        ):
+            return _offline_response(message)
+
+        status = (
+            503 if exc.kind in (
+                "not_configured", "timeout", "network", "rate_limit", "server"
+            ) else 502
+        )
+        raise ChatServiceError(status, exc.user_message) from None
+
+    return ChatResponse(
+        reply=outcome.reply,
+        provider=outcome.provider,
+        model=outcome.model,
+        is_demo=False,
+        is_offline=False,
+        mode=outcome.mode,
+        task_category=outcome.task_category,
+        task_confidence=outcome.task_confidence,
+        selection_reason=outcome.selection_reason,
+        capability_score=outcome.capability_score,
+    )

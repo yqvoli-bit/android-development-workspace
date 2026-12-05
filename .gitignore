@@ -1,0 +1,31 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# Environment & secrets (never commit)
+.env
+.env.*
+!.env.example
+*.key
+secrets.*
+
+# Local data (folder kept, contents ignored)
+data/*
+!data/.gitkeep
+documents/*
+!documents/.gitkeep
+
+# Editors / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Local tooling, knowledge graphs & backups
+.claude/
+graphify-out/
+backups/
+*.backup
