@@ -190,6 +190,7 @@ def get_reply(
         output_tokens=estimate_tokens(outcome.reply),
         latency_ms=int((time.monotonic() - started_at) * 1000),
         status="ok",
+        is_fallback=outcome.is_fallback,
     )
     return ChatResponse(
         reply=outcome.reply,

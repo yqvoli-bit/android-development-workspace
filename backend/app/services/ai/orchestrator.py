@@ -21,6 +21,7 @@ from backend.app.services.ai.reasoning import build_system_context
 log = logging.getLogger("lailu.ai")
 MODES = ("auto", "manual")
 DEFAULT_RATE_LIMIT_COOLDOWN = 60.0
+DEFAULT_CIRCUIT_BREAKER_THRESHOLD = 3
 
 
 class SelectionError(Exception):
@@ -50,6 +51,7 @@ class ChatOutcome:
     task_confidence: float = 0.0
     selection_reason: str = ""
     capability_score: float | None = None
+    is_fallback: bool = False
 
 
 class Orchestrator:
@@ -59,12 +61,15 @@ class Orchestrator:
         capability_profiles=None,
         cooldown_seconds: float = DEFAULT_RATE_LIMIT_COOLDOWN,
         clock=None,
+        circuit_breaker_threshold: int = DEFAULT_CIRCUIT_BREAKER_THRESHOLD,
     ) -> None:
         self.registry = registry
         self.capability_profiles = capability_profiles or {}
         self.cooldown_seconds = max(0.0, cooldown_seconds)
+        self.circuit_breaker_threshold = max(1, circuit_breaker_threshold)
         self._clock = clock or time.monotonic
         self._cooldowns: dict[str, float] = {}
+        self._failure_counts: dict[str, int] = {}
 
     def chat(
         self,
@@ -221,6 +226,21 @@ class Orchestrator:
                     self._cooldowns[provider.id] = (
                         self._clock() + self.cooldown_seconds
                     )
+                    self._failure_counts.pop(provider.id, None)
+                else:
+                    failures = self._failure_counts.get(provider.id, 0) + 1
+                    if failures >= self.circuit_breaker_threshold and self.cooldown_seconds > 0:
+                        self._cooldowns[provider.id] = (
+                            self._clock() + self.cooldown_seconds
+                        )
+                        self._failure_counts.pop(provider.id, None)
+                        log.warning(
+                            "auto mode: circuit breaker opened for %s after %d failures",
+                            provider.id,
+                            failures,
+                        )
+                    else:
+                        self._failure_counts[provider.id] = failures
                 continue
 
             if score is not None:
@@ -239,6 +259,11 @@ class Orchestrator:
                     f"no capability scores are configured for {task.category}."
                 )
 
+            self._failure_counts.pop(provider.id, None)
+            used_fallback = bool(attempted)
+            if used_fallback:
+                reason = f"Fallback after {', '.join(attempted)} failed. {reason}"
+
             return ChatOutcome(
                 reply.text,
                 reply.provider,
@@ -248,6 +273,7 @@ class Orchestrator:
                 task.confidence,
                 reason,
                 score,
+                used_fallback,
             )
 
         raise AllProvidersFailed(attempted)

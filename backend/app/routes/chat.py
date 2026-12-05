@@ -9,6 +9,7 @@ from fastapi import APIRouter, HTTPException
 
 from backend.app.core.personality import clean_reply_text, get_system_prompt
 from backend.app.schemas import ChatRequest, ChatResponse
+from backend.app.services.ai.context_manager import compact_history
 from backend.app.services.chat_service import ChatServiceError, get_reply
 from backend.app.services.link_reader import build_link_context
 from backend.app.services.documents.extractor import IMAGE_EXTENSIONS, PROJECT_ROOT
@@ -214,7 +215,13 @@ def chat(payload: ChatRequest) -> ChatResponse:
             "images": attached_images or None,
         }
         if recent_history:
-            reply_kwargs["history"] = recent_history
+            compacted_history, _ = compact_history(
+                recent_history,
+                message=prompt_message,
+                system_context=trusted_system_context,
+            )
+            if compacted_history:
+                reply_kwargs["history"] = compacted_history
         reply = get_reply(prompt_message, **reply_kwargs)
     except ChatServiceError as exc:
         raise HTTPException(
