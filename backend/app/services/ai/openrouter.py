@@ -14,15 +14,30 @@ class OpenRouterProvider(AIProvider):
     display_name = "OpenRouter"
     api_key_env = "OPENROUTER_API_KEY"
 
-    def build_request(self, message: str, model: str, *, system_context: str | None = None) -> tuple[str, dict[str, str], dict[str, Any]]:
+    def build_request(
+        self,
+        message: str,
+        model: str,
+        *,
+        system_context: str | None = None,
+        history: list[dict[str, str]] | None = None,
+    ) -> tuple[str, dict[str, str], dict[str, Any]]:
         headers = {
             "Authorization": f"Bearer {self._require_api_key()}",
             "X-Title": "Lailu",
         }
+        messages: list[dict[str, str]] = []
+        for turn in history or []:
+            role = turn.get("role")
+            content_text = (turn.get("content") or "").strip()
+            if role in ("user", "assistant") and content_text:
+                messages.append({"role": role, "content": content_text})
+        messages.append({"role": "user", "content": message})
+
         payload: dict[str, Any] = {
             "model": model,
             "max_tokens": self.max_tokens,
-            "messages": [{"role": "user", "content": message}],
+            "messages": messages,
         }
         if system_context:
             payload["messages"].insert(0, {"role": "system", "content": system_context})

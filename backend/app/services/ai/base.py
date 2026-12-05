@@ -22,13 +22,14 @@ MAX_RESPONSE_BYTES = 1_000_000
 
 # Failures worth trying on another provider. Auth and invalid-request errors are
 # not transient: retrying them elsewhere would hide a configuration or input bug.
-TRANSIENT_KINDS = frozenset({"timeout", "network", "rate_limit", "server"})
+TRANSIENT_KINDS = frozenset({"timeout", "network", "rate_limit", "server", "billing"})
 
 USER_MESSAGES = {
     "not_configured": "This AI provider is not configured on the server.",
     "auth": "The AI provider rejected the server's credentials. Check the provider configuration.",
     "invalid_request": "The AI provider rejected the request.",
     "rate_limit": "The AI provider is rate limiting requests. Try again shortly.",
+    "billing": "The AI provider has insufficient balance or requires billing.",
     "timeout": "The AI provider took too long to respond. Try again.",
     "network": "Could not reach the AI provider. Check the connection and try again.",
     "server": "The AI provider had an internal error. Try again shortly.",
@@ -67,6 +68,8 @@ PostFn = Callable[[str, Mapping[str, str], Mapping[str, Any], float], Any]
 def _kind_for_status(code: int) -> str:
     if code in (401, 403):
         return "auth"
+    if code == 402:
+        return "billing"
     if code == 429:
         return "rate_limit"
     if code >= 500:
@@ -181,17 +184,24 @@ class AIProvider(ABC):
             "reason": reason,
         }
 
-    def generate(self, message: str, model: str, *, system_context: str | None = None) -> ProviderReply:
+    def generate(
+        self,
+        message: str,
+        model: str,
+        *,
+        system_context: str | None = None,
+        history: Sequence[Mapping[str, str]] | None = None,
+    ) -> ProviderReply:
         if not self.configured:
             raise ProviderError("not_configured", self.id)
         if not self.supports_model(model):
             raise ProviderError("invalid_request", self.id)
+        req_kwargs: dict[str, Any] = {}
         if system_context:
-            url, headers, payload = self.build_request(
-                message, model, system_context=system_context
-            )
-        else:
-            url, headers, payload = self.build_request(message, model)
+            req_kwargs["system_context"] = system_context
+        if history:
+            req_kwargs["history"] = history
+        url, headers, payload = self.build_request(message, model, **req_kwargs)
         try:
             body = self._post(url, headers, payload, self.timeout)
         except ProviderError as exc:

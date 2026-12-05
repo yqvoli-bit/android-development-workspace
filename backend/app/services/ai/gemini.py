@@ -25,6 +25,7 @@ class GeminiProvider(AIProvider):
         *,
         system_context: str | None = None,
         images: list[dict[str, str]] | None = None,
+        history: list[dict[str, str]] | None = None,
     ) -> tuple[str, dict[str, str], dict[str, Any]]:
         if not _SAFE_MODEL_RE.match(model):
             raise ProviderError("invalid_request", self.id)
@@ -32,6 +33,16 @@ class GeminiProvider(AIProvider):
         headers = {
             "x-goog-api-key": self._require_api_key(),
         }
+        contents: list[dict[str, Any]] = []
+        for turn in history or []:
+            role = turn.get("role")
+            content_text = (turn.get("content") or "").strip()
+            if role in ("user", "assistant") and content_text:
+                contents.append({
+                    "role": "model" if role == "assistant" else "user",
+                    "parts": [{"text": content_text}],
+                })
+
         parts: list[dict[str, Any]] = [{"text": message}]
         for img in images or []:
             mime = img.get("mime_type")
@@ -39,13 +50,10 @@ class GeminiProvider(AIProvider):
             if mime and b64:
                 parts.append({"inlineData": {"mimeType": mime, "data": b64}})
 
+        contents.append({"role": "user", "parts": parts})
+
         payload: dict[str, Any] = {
-            "contents": [
-                {
-                    "role": "user",
-                    "parts": parts,
-                }
-            ],
+            "contents": contents,
             "generationConfig": {
                 "maxOutputTokens": self.max_tokens,
             },
@@ -65,6 +73,7 @@ class GeminiProvider(AIProvider):
         *,
         system_context: str | None = None,
         images: list[dict[str, str]] | None = None,
+        history: list[dict[str, str]] | None = None,
         timeout: float = 45.0,
     ) -> str:
         """Send a multimodal (text + inline image) request directly to Gemini."""
@@ -73,6 +82,7 @@ class GeminiProvider(AIProvider):
             model,
             system_context=system_context,
             images=images,
+            history=history,
         )
         req = urllib.request.Request(
             url,

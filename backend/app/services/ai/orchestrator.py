@@ -74,11 +74,12 @@ class Orchestrator:
         provider_id: str | None = None,
         model: str | None = None,
         system_context: str | None = None,
+        history: list[dict[str, str]] | None = None,
     ) -> ChatOutcome:
         if mode == "manual":
-            return self._manual(message, provider_id, model, system_context)
+            return self._manual(message, provider_id, model, system_context, history)
         if mode == "auto":
-            return self._auto(message, system_context)
+            return self._auto(message, system_context, history)
         raise SelectionError(400, "Unknown mode. Use 'auto' or 'manual'.")
 
     def _manual(
@@ -87,6 +88,7 @@ class Orchestrator:
         provider_id: str | None,
         model: str | None,
         system_context: str | None = None,
+        history: list[dict[str, str]] | None = None,
     ) -> ChatOutcome:
         if not provider_id or not model:
             raise SelectionError(
@@ -107,9 +109,10 @@ class Orchestrator:
 
         task = detect_task(message)
         combined_context = build_system_context(task.category, system_context)
-        reply = provider.generate(
-            message, model, system_context=combined_context
-        )
+        gen_kwargs = {"system_context": combined_context}
+        if history:
+            gen_kwargs["history"] = history
+        reply = provider.generate(message, model, **gen_kwargs)
 
         score = get_capability_score(
             self.capability_profiles, provider.id, model, task.category
@@ -130,6 +133,7 @@ class Orchestrator:
         self,
         message: str,
         system_context: str | None = None,
+        history: list[dict[str, str]] | None = None,
     ) -> ChatOutcome:
         task = detect_task(message)
         combined_context = build_system_context(task.category, system_context)
@@ -197,9 +201,10 @@ class Orchestrator:
             score = item["score"]
 
             try:
-                reply = provider.generate(
-                    message, model_id, system_context=combined_context
-                )
+                gen_kwargs = {"system_context": combined_context}
+                if history:
+                    gen_kwargs["history"] = history
+                reply = provider.generate(message, model_id, **gen_kwargs)
             except ProviderError as exc:
                 if not exc.transient:
                     raise
@@ -212,7 +217,7 @@ class Orchestrator:
                 )
                 if provider.id not in attempted:
                     attempted.append(provider.id)
-                if exc.kind == "rate_limit" and self.cooldown_seconds > 0:
+                if exc.kind in ("rate_limit", "billing") and self.cooldown_seconds > 0:
                     self._cooldowns[provider.id] = (
                         self._clock() + self.cooldown_seconds
                     )

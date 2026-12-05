@@ -60,6 +60,7 @@ def get_reply(
     orchestrator: Orchestrator | None = None,
     system_context: str | None = None,
     images: list[dict[str, str]] | None = None,
+    history: list[dict[str, str]] | None = None,
 ) -> ChatResponse:
     engine = orchestrator or get_orchestrator()
 
@@ -89,11 +90,16 @@ def get_reply(
                 else (models[0] if models else "gemini-3.5-flash-lite")
             )
             try:
+                vis_kwargs = {
+                    "system_context": system_context,
+                    "images": images,
+                }
+                if history:
+                    vis_kwargs["history"] = history
                 reply_text = gemini.complete_with_images(
                     message,
                     vision_model,
-                    system_context=system_context,
-                    images=images,
+                    **vis_kwargs,
                 )
                 return ChatResponse(
                     reply=reply_text,
@@ -112,13 +118,15 @@ def get_reply(
         return _offline_response(message)
 
     try:
-        outcome = engine.chat(
-            message,
-            mode=mode,
-            provider_id=provider,
-            model=model,
-            system_context=system_context,
-        )
+        chat_kwargs = {
+            "mode": mode,
+            "provider_id": provider,
+            "model": model,
+            "system_context": system_context,
+        }
+        if history:
+            chat_kwargs["history"] = history
+        outcome = engine.chat(message, **chat_kwargs)
 
     except SelectionError as exc:
         raise ChatServiceError(exc.status_code, exc.message) from None
@@ -132,13 +140,13 @@ def get_reply(
 
     except ProviderError as exc:
         if mode == "auto" and exc.kind in (
-            "not_configured", "timeout", "network", "rate_limit", "server"
+            "not_configured", "timeout", "network", "rate_limit", "server", "billing"
         ):
             return _offline_response(message)
 
         status = (
             503 if exc.kind in (
-                "not_configured", "timeout", "network", "rate_limit", "server"
+                "not_configured", "timeout", "network", "rate_limit", "server", "billing"
             ) else 502
         )
         raise ChatServiceError(status, exc.user_message) from None

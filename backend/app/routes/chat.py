@@ -148,6 +148,12 @@ def chat(payload: ChatRequest) -> ChatResponse:
         conversation = create_conversation()
         conversation_id = conversation["id"]
 
+    recent_history = [
+        {"role": m["role"], "content": str(m.get("content") or "")[:2000]}
+        for m in (conversation.get("messages") or [])[-12:]
+        if m.get("role") in ("user", "assistant") and str(m.get("content") or "").strip()
+    ]
+
     add_message(conversation_id, "user", message)
 
     # Save explicit remember requests as unapproved suggestions.
@@ -200,14 +206,16 @@ def chat(payload: ChatRequest) -> ChatResponse:
     attached_images = _load_attached_images(payload.document_ids)
 
     try:
-        reply = get_reply(
-            prompt_message,
-            mode=payload.mode,
-            provider=payload.provider,
-            model=payload.model,
-            system_context=trusted_system_context,
-            images=attached_images or None,
-        )
+        reply_kwargs = {
+            "mode": payload.mode,
+            "provider": payload.provider,
+            "model": payload.model,
+            "system_context": trusted_system_context,
+            "images": attached_images or None,
+        }
+        if recent_history:
+            reply_kwargs["history"] = recent_history
+        reply = get_reply(prompt_message, **reply_kwargs)
     except ChatServiceError as exc:
         raise HTTPException(
             status_code=exc.status_code,
