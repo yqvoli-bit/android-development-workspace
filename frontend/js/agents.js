@@ -25,15 +25,48 @@ function el(tag, className, text) {
   return node;
 }
 
-// Persistent "last run" line: refresh() rewrites the pending count, so results need their own place.
-const lastRunEl = el("p", "agent-last-run", "");
+// Persistent "last run" block: refresh() rewrites the pending count, so results need their own place.
+const lastRunEl = el("div", "agent-last-run", "");
 lastRunEl.setAttribute("role", "status");
 if (statusEl && statusEl.parentNode) {
   statusEl.parentNode.insertBefore(lastRunEl, statusEl.nextSibling);
 }
 
-function setLastRun(text) {
-  lastRunEl.textContent = text;
+function parseJsonObject(text) {
+  if (typeof text !== "string") return text;
+  const trimmed = text.trim();
+  if (trimmed[0] !== "{" && trimmed[0] !== "[") return null;
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    return null;
+  }
+}
+
+function renderValue(value) {
+  if (value == null) return "—";
+  return typeof value === "object" ? JSON.stringify(value) : String(value);
+}
+
+function setLastRun(title, output) {
+  lastRunEl.replaceChildren(el("p", "agent-last-run-title", title));
+  const data = parseJsonObject(output);
+  if (data && typeof data === "object" && !Array.isArray(data)) {
+    const fields = el("dl", "agent-last-run-fields");
+    for (const [key, value] of Object.entries(data)) {
+      const row = el("div", "agent-last-run-row");
+      row.append(el("dt", "agent-last-run-key", key));
+      row.append(el("dd", "agent-last-run-value", renderValue(value)));
+      fields.append(row);
+    }
+    lastRunEl.append(fields);
+    return;
+  }
+  lastRunEl.append(el("pre", "agent-last-run-raw", output == null ? "done" : renderValue(output)));
+}
+
+function setLastRunError(text) {
+  lastRunEl.replaceChildren(el("p", "agent-last-run-title", text));
 }
 
 async function runAction(id) {
@@ -44,9 +77,9 @@ async function runAction(id) {
       ? result.output
       : result;
     const name = (action && (action.tool_name || action.tool)) || "action";
-    setLastRun(`Executed ${name}: ${output == null ? "done" : JSON.stringify(output)}`);
+    setLastRun(`Executed ${name}`, output);
   } catch (err) {
-    setLastRun(`Execution failed: ${err.message}`);
+    setLastRunError(`Execution failed: ${err.message}`);
   }
   await refresh();
 }
@@ -73,7 +106,7 @@ function renderActions(actions) {
         await approveAgentAction(action.id);
         await runAction(action.id);
       } catch (err) {
-        setLastRun(err.message);
+        setLastRunError(err.message);
       }
     });
 
@@ -84,7 +117,7 @@ function renderActions(actions) {
         await rejectAgentAction(action.id);
         await refresh();
       } catch (err) {
-        setLastRun(err.message);
+        setLastRunError(err.message);
       }
     });
 
@@ -110,7 +143,7 @@ function renderTools(tools) {
           const action = await proposeAgentAction({ tool: tool.name, args: {} });
           await runAction(action.id);
         } catch (err) {
-          setLastRun(err.message);
+          setLastRunError(err.message);
         }
       });
       row.append(run);
