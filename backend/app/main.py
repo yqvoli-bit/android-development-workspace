@@ -6,6 +6,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from backend.app.core.config import FRONTEND_DIR, settings
+from backend.app.core.lan_guard import lan_pin_guard
 from backend.app.routes import ai, agents, chat, health, conversations, memories, documents, academy
 from backend.app.services.agents.approval_gate import init_agent_log_table
 from backend.app.services.memory.database import init_database
@@ -23,6 +24,7 @@ app = FastAPI(
     version=settings.version,
     lifespan=lifespan
 )
+app.middleware("http")(lan_pin_guard)
 app.include_router(health.router)
 app.include_router(chat.router)
 app.include_router(ai.router)
