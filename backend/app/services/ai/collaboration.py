@@ -1,13 +1,26 @@
-"""Selective multi-model collaboration modes with hard step and budget caps."""
+"""Multi-model collaboration modes with thorough specialist checks and no artificial limits."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any
 
 from backend.app.services.ai.orchestrator import ChatOutcome, Orchestrator
 from backend.app.services.ai.telemetry import check_budget_guard
 
 COLLABORATION_MODES = ("normal", "enhanced", "deep_research", "coding_review")
+
+CODING_REVIEW_CHECKLIST = (
+    "- Bugs & logic errors: off-by-one, wrong state transitions, race conditions, bad assumptions.\n"
+    "- Silent failures: bare/broad except blocks, swallowed errors, unlogged failures, hidden fallbacks.\n"
+    "- Edge cases & boundaries: None/empty values, malformed payloads, huge inputs, timeouts, partial failures.\n"
+    "- Security & safety: injection, path traversal, SSRF, hardcoded secrets, auth/permission gaps, unsafe defaults."
+)
+
+DEEP_RESEARCH_CHECKLIST = (
+    "- Missing angles & alternative explanations.\n"
+    "- Hidden assumptions, weak evidence, or overgeneralizations.\n"
+    "- Counterarguments, failure modes, silent failures, and pitfalls.\n"
+    "- Practical trade-offs and edge conditions."
+)
 
 
 @dataclass(frozen=True)
@@ -19,12 +32,15 @@ class CollaborationResult:
     review_notes: str = ""
 
 
-def _safe_budget_ok() -> bool:
+def _budget_blocked() -> tuple[bool, str | None]:
+    """Only block extra passes if an explicit budget guard is active and exceeded."""
     try:
-        allowed, _ = check_budget_guard()
-        return allowed
+        allowed, reason = check_budget_guard()
+        if not allowed:
+            return True, reason or "Explicit budget limit reached."
+        return False, None
     except Exception:
-        return True
+        return False, None
 
 
 def _run_step(
@@ -63,7 +79,6 @@ def run_collaboration(
     if mode not in COLLABORATION_MODES:
         mode = "normal"
 
-    # Step 1: Primary response (always runs).
     primary = _run_step(
         orchestrator,
         message,
@@ -83,21 +98,23 @@ def run_collaboration(
             models_used=models_used,
         )
 
-    if not _safe_budget_ok():
+    blocked, block_reason = _budget_blocked()
+    if blocked:
         return CollaborationResult(
             outcome=primary,
             collab_mode=mode,
             steps_executed=1,
             models_used=models_used,
-            review_notes="Skipped extra review pass because a budget limit was reached.",
+            review_notes=f"Skipped extra pass: {block_reason}",
         )
 
     if mode == "enhanced":
         review_prompt = (
-            "Review and improve the draft answer below for accuracy, clarity, and completeness. "
-            "Keep the final answer direct and well-structured.\n\n"
-            f"Original question:\n{message}\n\n"
-            f"Draft answer:\n{primary.reply}"
+            "Perform a thorough quality and accuracy review of the draft below.\n"
+            "Verify technical correctness, completeness, edge cases, and clarity without "
+            "dropping important substance or trimming detail.\n\n"
+            f"Original request:\n{message}\n\n"
+            f"Draft response:\n{primary.reply}"
         )
         try:
             reviewed = _run_step(
@@ -114,7 +131,7 @@ def run_collaboration(
                 collab_mode=mode,
                 steps_executed=2,
                 models_used=models_used,
-                review_notes="Draft reviewed and refined in enhanced mode.",
+                review_notes="Reviewed for accuracy, completeness, edge cases, and clarity.",
             )
         except Exception:
             return CollaborationResult(
@@ -122,14 +139,16 @@ def run_collaboration(
                 collab_mode=mode,
                 steps_executed=1,
                 models_used=models_used,
-                review_notes="Review pass unavailable; returned primary draft.",
+                review_notes="Review pass unavailable; returned primary response.",
             )
 
     if mode == "coding_review":
         review_prompt = (
-            "Act as a senior software reviewer. Inspect the proposed solution below for bugs, "
-            "edge cases, security issues, and maintainability. Return the corrected final solution "
-            "and briefly note any fixes made.\n\n"
+            "Act as a thorough principal engineer and security/reliability reviewer.\n"
+            "Audit the proposed solution against every item below:\n"
+            f"{CODING_REVIEW_CHECKLIST}\n\n"
+            "Produce a complete, hardened solution that fixes every issue found, followed by "
+            "a clear breakdown of bugs, silent failures, edge cases, and security fixes applied.\n\n"
             f"Task:\n{message}\n\n"
             f"Proposed solution:\n{primary.reply}"
         )
@@ -148,7 +167,7 @@ def run_collaboration(
                 collab_mode=mode,
                 steps_executed=2,
                 models_used=models_used,
-                review_notes="Code reviewed for bugs, edge cases, and security.",
+                review_notes="Audited for bugs, silent failures, edge cases, and security.",
             )
         except Exception:
             return CollaborationResult(
@@ -159,11 +178,13 @@ def run_collaboration(
                 review_notes="Code review pass unavailable; returned primary solution.",
             )
 
-    # deep_research: Step 2 (critique & evidence gaps) + Step 3 (final synthesis)
+    # deep_research: Step 2 (specialist audit) + Step 3 (full synthesis)
     critique_prompt = (
-        "Identify any missing angles, weak assumptions, or counterarguments in the research draft below. "
-        "List concise bullet points only.\n\n"
-        f"Research question:\n{message}\n\n"
+        "Act as a critical research reviewer and reliability auditor.\n"
+        "Examine the initial research draft below and identify:\n"
+        f"{DEEP_RESEARCH_CHECKLIST}\n"
+        "Be thorough and specific so nothing is overlooked.\n\n"
+        f"Research topic:\n{message}\n\n"
         f"Initial draft:\n{primary.reply}"
     )
     try:
@@ -182,24 +203,27 @@ def run_collaboration(
             collab_mode=mode,
             steps_executed=1,
             models_used=models_used,
-            review_notes="Deep research critique unavailable; returned primary draft.",
+            review_notes="Deep research audit pass unavailable; returned primary draft.",
         )
 
-    if not _safe_budget_ok():
+    blocked, block_reason = _budget_blocked()
+    if blocked:
         return CollaborationResult(
             outcome=primary,
             collab_mode=mode,
             steps_executed=2,
             models_used=models_used,
-            review_notes="Stopped after critique pass due to budget limit.",
+            review_notes=f"Stopped after audit pass: {block_reason}",
         )
 
     synthesis_prompt = (
-        "Synthesize a thorough, well-verified final answer by combining the initial draft "
-        "and addressing every valid point from the critique.\n\n"
-        f"Research question:\n{message}\n\n"
+        "Synthesize a thorough, well-structured, comprehensive final response.\n"
+        "Integrate the strongest parts of the initial draft, directly resolve every bug, "
+        "silent failure, edge case, counterargument, and missing angle raised in the audit, "
+        "and state clear boundaries where uncertainty remains.\n\n"
+        f"Research topic:\n{message}\n\n"
         f"Initial draft:\n{primary.reply}\n\n"
-        f"Critique:\n{critique.reply}"
+        f"Specialist audit:\n{critique.reply}"
     )
     try:
         final_outcome = _run_step(
@@ -216,7 +240,7 @@ def run_collaboration(
             collab_mode=mode,
             steps_executed=3,
             models_used=models_used,
-            review_notes="Completed 3-step deep research synthesis.",
+            review_notes="Completed specialist audit and comprehensive synthesis.",
         )
     except Exception:
         return CollaborationResult(
@@ -224,5 +248,5 @@ def run_collaboration(
             collab_mode=mode,
             steps_executed=2,
             models_used=models_used,
-            review_notes="Final synthesis unavailable; returned primary draft.",
+            review_notes="Final synthesis pass unavailable; returned primary draft.",
         )
