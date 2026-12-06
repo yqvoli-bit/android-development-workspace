@@ -1210,3 +1210,4 @@ button, textarea { font: inherit; }
 .agent-tool, .agent-action { border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 10px; padding: 10px; display: grid; gap: 6px; }
 .agent-tool-risk, .agent-action-risk { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.7; }
 .agent-action-btn, .agent-tool-btn { justify-self: start; }
+.agent-last-run { margin: 0; font-size: 0.82rem; line-height: 1.45; color: var(--muted); overflow-wrap: anywhere; }

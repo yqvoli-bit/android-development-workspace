@@ -25,13 +25,28 @@ function el(tag, className, text) {
   return node;
 }
 
+// Persistent "last run" line: refresh() rewrites the pending count, so results need their own place.
+const lastRunEl = el("p", "agent-last-run", "");
+lastRunEl.setAttribute("role", "status");
+if (statusEl && statusEl.parentNode) {
+  statusEl.parentNode.insertBefore(lastRunEl, statusEl.nextSibling);
+}
+
+function setLastRun(text) {
+  lastRunEl.textContent = text;
+}
+
 async function runAction(id) {
   try {
-    const result = await executeAgentAction(id);
-    const output = result && result.result ? result.result.output : null;
-    setStatus(`Executed: ${output === null ? "done" : JSON.stringify(output)}`);
+    const action = await executeAgentAction(id);
+    const result = action ? action.result : null;
+    const output = result && Object.prototype.hasOwnProperty.call(result, "output")
+      ? result.output
+      : result;
+    const name = (action && (action.tool_name || action.tool)) || "action";
+    setLastRun(`Executed ${name}: ${output == null ? "done" : JSON.stringify(output)}`);
   } catch (err) {
-    setStatus(err.message);
+    setLastRun(`Execution failed: ${err.message}`);
   }
   await refresh();
 }
@@ -44,10 +59,12 @@ function renderActions(actions) {
     return;
   }
   for (const action of actions) {
+    const toolName = action.tool_name || action.tool || "unknown tool";
+    const summary = action.action_summary || action.summary;
     const row = el("div", "agent-action");
-    row.append(el("strong", "agent-action-tool", action.tool));
+    row.append(el("strong", "agent-action-tool", toolName));
     row.append(el("span", "agent-action-risk", action.risk_level));
-    if (action.summary) row.append(el("p", "agent-action-summary", action.summary));
+    if (summary) row.append(el("p", "agent-action-summary", summary));
 
     const approve = el("button", "agent-action-btn", "Approve");
     approve.type = "button";
@@ -56,7 +73,7 @@ function renderActions(actions) {
         await approveAgentAction(action.id);
         await runAction(action.id);
       } catch (err) {
-        setStatus(err.message);
+        setLastRun(err.message);
       }
     });
 
@@ -67,7 +84,7 @@ function renderActions(actions) {
         await rejectAgentAction(action.id);
         await refresh();
       } catch (err) {
-        setStatus(err.message);
+        setLastRun(err.message);
       }
     });
 
@@ -93,7 +110,7 @@ function renderTools(tools) {
           const action = await proposeAgentAction({ tool: tool.name, args: {} });
           await runAction(action.id);
         } catch (err) {
-          setStatus(err.message);
+          setLastRun(err.message);
         }
       });
       row.append(run);
