@@ -8,7 +8,7 @@ import {
   getDocuments,
   uploadDocument,
   deleteDocument
-} from "./api.js?v=18";
+} from "./api.js?v=19";
 
 import {
   addMessage,
@@ -22,6 +22,7 @@ import {
 import { getSelection, initSelectors } from "./selectors.js";
 
 import { loadMemories } from "./memories.js";
+import { loadUsage } from "./usage.js?v=1";
 import { loadAcademy } from "./academy.js?v=17";
 const $ = (id) => document.getElementById(id);
 
@@ -45,6 +46,8 @@ const messagesView = $("messages");
 const selectorBar = document.querySelector(".selector-bar");
 const personaBar = $("persona-bar");
 const workflowSelect = $("workflow-select");
+const usageView = $("usage-view");
+const usageNavBtn = $("usage-nav-btn");
 let activePersona = localStorage.getItem("lailu_persona") || "companion";
 const sourcesBar = $("sources-bar");
 const docFileInput = $("doc-file-input");
@@ -57,6 +60,7 @@ let chatDocIds = new Set();
 function showChatView() {
   memoryView.hidden = true;
   academyView.hidden = true;
+  usageView.hidden = true;
   messagesView.hidden = false;
   selectorBar.hidden = false;
   if (personaBar) personaBar.hidden = false;
@@ -67,6 +71,7 @@ function showChatView() {
 async function showMemoryView() {
   memoryView.hidden = false;
   academyView.hidden = true;
+  usageView.hidden = true;
   messagesView.hidden = true;
   selectorBar.hidden = true;
   if (personaBar) personaBar.hidden = true;
@@ -87,6 +92,7 @@ memoryNavBtn.addEventListener("click", showMemoryView);
 async function showAcademyView() {
   academyView.hidden = false;
   memoryView.hidden = true;
+  usageView.hidden = true;
   messagesView.hidden = true;
   selectorBar.hidden = true;
   if (personaBar) personaBar.hidden = true;
@@ -103,6 +109,27 @@ async function showAcademyView() {
 }
 
 academyNavBtn.addEventListener("click", showAcademyView);
+
+async function showUsageView() {
+  usageView.hidden = false;
+  academyView.hidden = true;
+  memoryView.hidden = true;
+  messagesView.hidden = true;
+  selectorBar.hidden = true;
+  if (personaBar) personaBar.hidden = true;
+  sourcesBar.hidden = true;
+  composer.hidden = true;
+
+  try {
+    await loadUsage();
+  } catch (error) {
+    console.error("Could not load usage:", error);
+  }
+
+  setSidebar(false);
+}
+
+usageNavBtn.addEventListener("click", showUsageView);
 
 $("new-chat-btn").addEventListener("click", showChatView);
 historyEl.addEventListener("click", showChatView);

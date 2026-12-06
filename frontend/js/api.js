@@ -35,6 +35,10 @@ export function getProviders() {
   return request("/api/ai/providers", { method: "GET" });
 }
 
+export function getUsage() {
+  return request("/api/ai/usage", { method: "GET" });
+}
+
 export function sendChat({ message, mode, provider, model, conversationId, documentIds, persona, collabMode }) {
   const body = { message, mode };
   if (mode === "manual") {
