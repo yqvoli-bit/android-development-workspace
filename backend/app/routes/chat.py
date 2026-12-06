@@ -162,6 +162,7 @@ def chat(payload: ChatRequest) -> ChatResponse:
 
     memories = []
     memory_context = None
+    notices: list[str] = []
 
     try:
         memories = retrieve_relevant_memories(message)
@@ -169,6 +170,9 @@ def chat(payload: ChatRequest) -> ChatResponse:
     except Exception:
         log.warning(
             "Memory retrieval failed; continuing without memory context."
+        )
+        notices.append(
+            "Memory lookup failed, so this reply may not include your saved memories."
         )
 
     doc_chunks = []
@@ -183,6 +187,9 @@ def chat(payload: ChatRequest) -> ChatResponse:
     except Exception:
         log.warning(
             "Document retrieval failed; continuing without document context."
+        )
+        notices.append(
+            "Document search failed, so this reply may not cite your documents."
         )
 
     link_context = build_link_context(message)
@@ -241,6 +248,7 @@ def chat(payload: ChatRequest) -> ChatResponse:
     )
 
     reply.conversation_id = conversation_id
+    reply.notices = notices
     reply.memory_ids = [memory["id"] for memory in memories if memory.get("id")]
     reply.memory_used = memories
     reply.sources_used = [

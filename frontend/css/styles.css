@@ -1226,6 +1226,16 @@ button, textarea { font: inherit; }
 .usage-key { color: var(--muted); word-break: break-word; }
 .usage-value { color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
 
+.reply-notice {
+  margin-top: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  color: #ffd9a8;
+  background: rgba(255, 170, 60, 0.12);
+  border: 1px solid rgba(255, 170, 60, 0.35);
+}
+
 /* image panel */
 .image-result { display: grid; gap: 8px; }
 .image-result-img { width: 100%; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.12); }

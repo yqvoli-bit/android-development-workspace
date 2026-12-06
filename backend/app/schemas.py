@@ -37,6 +37,7 @@ class ChatResponse(BaseModel):
     task_confidence: float = 0.0
     selection_reason: str = ""
     capability_score: float | None = None
+    notices: list[str] = Field(default_factory=list)
 
 
 class ProviderStatus(BaseModel):

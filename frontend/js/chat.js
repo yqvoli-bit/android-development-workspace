@@ -93,7 +93,8 @@ function buildMessage(role, text, {
   taskConfidence = 0,
   selectionReason = "",
   capabilityScore = null,
-  sourcesUsed = []
+  sourcesUsed = [],
+  notices = []
 } = {}) {
   const row = document.createElement("div");
   row.className = `msg ${role}${isError ? " error" : ""}`;
@@ -138,6 +139,16 @@ function buildMessage(role, text, {
       reason.className = "reply-meta";
       reason.textContent = selectionReason;
       bubble.appendChild(reason);
+    }
+
+    if (Array.isArray(notices) && notices.length) {
+      for (const notice of notices) {
+        const note = document.createElement("div");
+        note.className = "reply-notice";
+        note.setAttribute("role", "status");
+        note.textContent = notice;
+        bubble.appendChild(note);
+      }
     }
 
     if (Array.isArray(sourcesUsed) && sourcesUsed.length) {

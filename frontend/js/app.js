@@ -17,7 +17,7 @@ import {
   clearChat,
   loadMessages,
   initChat
-} from "./chat.js?v=17";
+} from "./chat.js?v=18";
 
 import { getSelection, initSelectors } from "./selectors.js";
 
@@ -463,6 +463,7 @@ composer.addEventListener("submit", async (e) => {
       taskCategory: data.task_category,
       taskConfidence: data.task_confidence,
       selectionReason: data.selection_reason,
+      notices: Array.isArray(data.notices) ? data.notices : [],
       capabilityScore: data.capability_score,
       sourcesUsed: data.sources_used || []
     });
