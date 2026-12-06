@@ -23,6 +23,7 @@ import { getSelection, initSelectors } from "./selectors.js";
 
 import { loadMemories } from "./memories.js";
 import { loadUsage } from "./usage.js?v=1";
+import { initImages, loadImages } from "./images.js?v=1";
 import { loadAcademy } from "./academy.js?v=17";
 const $ = (id) => document.getElementById(id);
 
@@ -48,6 +49,8 @@ const personaBar = $("persona-bar");
 const workflowSelect = $("workflow-select");
 const usageView = $("usage-view");
 const usageNavBtn = $("usage-nav-btn");
+const imageView = $("image-view");
+const imageNavBtn = $("image-nav-btn");
 let activePersona = localStorage.getItem("lailu_persona") || "companion";
 const sourcesBar = $("sources-bar");
 const docFileInput = $("doc-file-input");
@@ -61,6 +64,7 @@ function showChatView() {
   memoryView.hidden = true;
   academyView.hidden = true;
   usageView.hidden = true;
+  imageView.hidden = true;
   messagesView.hidden = false;
   selectorBar.hidden = false;
   if (personaBar) personaBar.hidden = false;
@@ -72,6 +76,7 @@ async function showMemoryView() {
   memoryView.hidden = false;
   academyView.hidden = true;
   usageView.hidden = true;
+  imageView.hidden = true;
   messagesView.hidden = true;
   selectorBar.hidden = true;
   if (personaBar) personaBar.hidden = true;
@@ -93,6 +98,7 @@ async function showAcademyView() {
   academyView.hidden = false;
   memoryView.hidden = true;
   usageView.hidden = true;
+  imageView.hidden = true;
   messagesView.hidden = true;
   selectorBar.hidden = true;
   if (personaBar) personaBar.hidden = true;
@@ -114,6 +120,7 @@ async function showUsageView() {
   usageView.hidden = false;
   academyView.hidden = true;
   memoryView.hidden = true;
+  imageView.hidden = true;
   messagesView.hidden = true;
   selectorBar.hidden = true;
   if (personaBar) personaBar.hidden = true;
@@ -130,6 +137,28 @@ async function showUsageView() {
 }
 
 usageNavBtn.addEventListener("click", showUsageView);
+
+async function showImageView() {
+  imageView.hidden = false;
+  usageView.hidden = true;
+  academyView.hidden = true;
+  memoryView.hidden = true;
+  messagesView.hidden = true;
+  selectorBar.hidden = true;
+  if (personaBar) personaBar.hidden = true;
+  sourcesBar.hidden = true;
+  composer.hidden = true;
+
+  try {
+    await loadImages();
+  } catch (error) {
+    console.error("Could not load images:", error);
+  }
+
+  setSidebar(false);
+}
+
+imageNavBtn.addEventListener("click", showImageView);
 
 $("new-chat-btn").addEventListener("click", showChatView);
 historyEl.addEventListener("click", showChatView);
@@ -789,6 +818,7 @@ async function boot() {
   initVoiceInput();
   initChat();
   initSelectors();
+  initImages();
 
   await checkHealth();
   await refreshDocuments();

@@ -1225,3 +1225,7 @@ button, textarea { font: inherit; }
 .usage-row:first-child { border-top: none; }
 .usage-key { color: var(--muted); word-break: break-word; }
 .usage-value { color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
+
+/* image panel */
+.image-result { display: grid; gap: 8px; }
+.image-result-img { width: 100%; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.12); }

@@ -16,6 +16,7 @@ from backend.app.routes import (
     conversations,
     documents,
     health,
+    images,
     memories,
 )
 from backend.app.services.agents.approval_gate import init_agent_log_table
@@ -44,5 +45,6 @@ app.include_router(documents.router)
 app.include_router(academy.router)
 app.include_router(agents.router)
 app.include_router(backup.router)
+app.include_router(images.router)
 # Serve the frontend from the same origin.
 app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")

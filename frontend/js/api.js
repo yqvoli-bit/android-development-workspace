@@ -39,6 +39,17 @@ export function getUsage() {
   return request("/api/ai/usage", { method: "GET" });
 }
 
+export function getImageStatus() {
+  return request("/api/images/status", { method: "GET" });
+}
+
+export function generateImage(prompt) {
+  return request("/api/images/generate", {
+    method: "POST",
+    body: JSON.stringify({ prompt })
+  });
+}
+
 export function sendChat({ message, mode, provider, model, conversationId, documentIds, persona, collabMode }) {
   const body = { message, mode };
   if (mode === "manual") {
