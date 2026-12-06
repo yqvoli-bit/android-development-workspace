@@ -19,6 +19,7 @@ class ChatRequest(BaseModel):
     conversation_id: str | None = Field(default=None, max_length=128)
     document_ids: list[str] | None = Field(default=None, max_length=20)
     persona: str = Field(default="companion", max_length=32)
+    collab_mode: Literal["normal", "enhanced", "deep_research", "coding_review"] = "normal"
 
 
 class ChatResponse(BaseModel):

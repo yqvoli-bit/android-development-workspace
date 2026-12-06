@@ -35,7 +35,7 @@ export function getProviders() {
   return request("/api/ai/providers", { method: "GET" });
 }
 
-export function sendChat({ message, mode, provider, model, conversationId, documentIds, persona }) {
+export function sendChat({ message, mode, provider, model, conversationId, documentIds, persona, collabMode }) {
   const body = { message, mode };
   if (mode === "manual") {
     body.provider = provider;
@@ -44,6 +44,7 @@ export function sendChat({ message, mode, provider, model, conversationId, docum
   if (conversationId) body.conversation_id = conversationId;
   if (Array.isArray(documentIds)) body.document_ids = documentIds;
   if (persona) body.persona = persona;
+  if (collabMode) body.collab_mode = collabMode;
 
   return request("/api/chat", {
     method: "POST",

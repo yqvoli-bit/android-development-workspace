@@ -93,7 +93,7 @@ class MultiTurnAndFallbackTests(unittest.TestCase):
             db_file = Path(tmpdir) / "test_multiturn.db"
             captured = []
 
-            def fake_get_reply(message, *, mode, provider, model, system_context=None, images=None, history=None):
+            def fake_get_reply(message, *, mode, provider, model, system_context=None, images=None, history=None, collab_mode="normal"):
                 captured.append(history)
                 return ChatResponse(
                     reply=f"Echo: {message}",

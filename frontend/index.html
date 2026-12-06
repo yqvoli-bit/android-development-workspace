@@ -62,6 +62,15 @@
             <span class="selector-label">Model</span>
             <select id="model-select" disabled></select>
           </label>
+          <label class="selector">
+            <span class="selector-label">Workflow</span>
+            <select id="workflow-select">
+              <option value="normal" selected>Standard</option>
+              <option value="enhanced">Enhanced review</option>
+              <option value="deep_research">Deep research</option>
+              <option value="coding_review">Coding review</option>
+            </select>
+          </label>
         </div>
         <p class="availability" id="availability" role="status">Checking providers…</p>
         <p class="routing-guidance" id="routing-guidance" aria-live="polite"></p>
@@ -160,7 +169,7 @@
 </main>
   </div>
 
-  <script type="module" src="/js/app.js?v=17"></script>
+  <script type="module" src="/js/app.js?v=18"></script>
   <script type="module" src="/js/agents.js?v=3"></script>
   <script>
     if ("serviceWorker" in navigator) {

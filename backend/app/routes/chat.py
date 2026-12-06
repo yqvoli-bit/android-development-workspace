@@ -213,6 +213,7 @@ def chat(payload: ChatRequest) -> ChatResponse:
             "model": payload.model,
             "system_context": trusted_system_context,
             "images": attached_images or None,
+            "collab_mode": payload.collab_mode,
         }
         if recent_history:
             compacted_history, _ = compact_history(

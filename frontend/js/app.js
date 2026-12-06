@@ -8,7 +8,7 @@ import {
   getDocuments,
   uploadDocument,
   deleteDocument
-} from "./api.js?v=17";
+} from "./api.js?v=18";
 
 import {
   addMessage,
@@ -44,6 +44,7 @@ const academyView = $("academy-view");
 const messagesView = $("messages");
 const selectorBar = document.querySelector(".selector-bar");
 const personaBar = $("persona-bar");
+const workflowSelect = $("workflow-select");
 let activePersona = localStorage.getItem("lailu_persona") || "companion";
 const sourcesBar = $("sources-bar");
 const docFileInput = $("doc-file-input");
@@ -387,7 +388,8 @@ composer.addEventListener("submit", async (e) => {
       model: selection.model,
       conversationId: currentConversationId,
       documentIds: uploadedDocs.length ? Array.from(activeDocIds) : null,
-      persona: activePersona
+      persona: activePersona,
+      collabMode: workflowSelect ? workflowSelect.value : "normal"
     });
 
     if (data.conversation_id) {

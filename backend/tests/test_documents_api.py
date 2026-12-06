@@ -64,7 +64,7 @@ class DocumentApiAndCitationTests(unittest.TestCase):
         doc_id = created["document"]["id"]
         captured_context = {}
 
-        def fake_get_reply(message, *, mode, provider, model, system_context=None, images=None):
+        def fake_get_reply(message, *, mode, provider, model, system_context=None, images=None, collab_mode="normal"):
             captured_context["value"] = system_context
             captured_context["message"] = message
             return ChatResponse(

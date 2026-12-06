@@ -8,7 +8,7 @@ from pydantic import ValidationError
 
 from backend.app.routes import ai as ai_routes
 from backend.app.routes import chat as chat_routes
-from backend.app.schemas import ChatRequest
+from backend.app.schemas import ChatRequest, ChatResponse
 from backend.app.services import chat_service
 from backend.app.services.ai.base import ProviderError, post_json
 from backend.app.services.ai.free_model import FreeModelProvider
@@ -412,6 +412,22 @@ class ChatApiValidationTests(unittest.TestCase):
     def test_mode_must_be_auto_or_manual(self):
         with self.assertRaises(ValidationError):
             ChatRequest(message="hi", mode="sometimes")
+
+    def test_collab_mode_defaults_and_is_bounded(self):
+        self.assertEqual(ChatRequest(message="hi").collab_mode, "normal")
+        req = ChatRequest(message="hi", collab_mode="deep_research")
+        self.assertEqual(req.collab_mode, "deep_research")
+        with self.assertRaises(ValidationError):
+            ChatRequest(message="hi", collab_mode="turbo")
+
+    def test_collab_mode_is_passed_to_reply(self):
+        response = ChatResponse(
+            reply="ok", provider="freemodel", model="claude-haiku-5.5", is_demo=False, mode="auto"
+        )
+        with mock.patch.object(chat_routes, "get_reply", return_value=response) as spy:
+            out = chat_routes.chat(ChatRequest(message="hi", collab_mode="coding_review"))
+        self.assertEqual(spy.call_args.kwargs["collab_mode"], "coding_review")
+        self.assertEqual(out.reply, "ok")
 
     def test_provider_id_pattern_rejects_injection(self):
         for bad in ("../etc", "free model", "x;rm", "FREEMODEL!"):
