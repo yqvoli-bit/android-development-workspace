@@ -23,6 +23,7 @@
         My Memories
       </button>
       <button class="new-chat-btn" id="academy-nav-btn" type="button">Academy</button>
+      <button class="new-chat-btn" id="agent-nav-btn" type="button">Agent Actions</button>
       <button class="new-chat-btn" id="theme-toggle-btn" type="button">
         Theme: Royal Velvet
       </button>     
@@ -149,10 +150,18 @@
           <div id="academy-list" class="academy-list"></div>
         </div>
       </section>
+
+      <section class="agent-panel" id="agent-panel" hidden>
+        <h2 class="agent-panel-title">Agent Actions</h2>
+        <p class="agent-panel-status" id="agent-panel-status" role="status">Loading…</p>
+        <div class="agent-tools" id="agent-tools"></div>
+        <div class="agent-actions" id="agent-actions"></div>
+      </section>
 </main>
   </div>
 
   <script type="module" src="/js/app.js?v=17"></script>
+  <script type="module" src="/js/agents.js?v=1"></script>
   <script>
     if ("serviceWorker" in navigator) {
       navigator.serviceWorker.register("/sw.js").catch(() => {});

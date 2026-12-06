@@ -51,6 +51,36 @@ export function sendChat({ message, mode, provider, model, conversationId, docum
   });
 }
 
+export function getAgentTools() {
+  return request("/api/agents/tools", { method: "GET" });
+}
+
+export function getAgentActions() {
+  return request("/api/agents/actions", { method: "GET" });
+}
+
+export function proposeAgentAction({ tool, args = {}, summary } = {}) {
+  const payload = { tool, arguments: args };
+  if (summary) payload.summary = summary;
+  return request("/api/agents/actions", {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+}
+
+export function approveAgentAction(id) {
+  return request(`/api/agents/actions/${encodeURIComponent(id)}/approve`, { method: "POST" });
+}
+
+export function rejectAgentAction(id) {
+  return request(`/api/agents/actions/${encodeURIComponent(id)}/reject`, { method: "POST" });
+}
+
+export function executeAgentAction(id) {
+  return request(`/api/agents/actions/${encodeURIComponent(id)}/execute`, { method: "POST" });
+}
+
+
 // Conversation management
 export function getConversations() {
   return request("/api/conversations", { method: "GET" });
